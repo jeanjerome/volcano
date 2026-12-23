@@ -43,6 +43,9 @@ fn set(a: &mut App, id: &'static str, html: String) {
 pub fn refresh(a: &mut App) {
     let body = web_sys::window().unwrap().document().unwrap().body().unwrap();
     let _ = body.set_attribute("data-screen", ["home", "lobby", "game"][a.screen as usize]);
+    let _ = body.set_attribute("data-panel", if a.panel { "open" } else { "folded" });
+    let _ = body.set_attribute("data-journal", if a.journal { "on" } else { "off" });
+    let _ = body.style().set_property("--droite", &format!("{:.1}px", a.right));
     let page = match a.screen {
         Screen::Home => home(a),
         Screen::Lobby => lobby(a),
@@ -52,7 +55,7 @@ pub fn refresh(a: &mut App) {
     let notice = a.notice.as_ref().map_or(String::new(), |n| format!("<p>{}</p>", esc(&n.0)));
     set(a, "notice", notice);
     if a.screen != Screen::Game {
-        for id in ["clans", "banner", "bar", "badges", "dialog", "offer", "caption", "log", "aid"] {
+        for id in ["clans", "banner", "bar", "badges", "dialog", "offer", "caption", "log", "aid", "tabs", "tally", "unfold"] {
             set(a, id, String::new());
         }
         return;
@@ -72,7 +75,13 @@ pub fn refresh(a: &mut App) {
     set(a, "dialog", html);
     let html = a.show.as_ref().map_or(String::new(), |s| format!("<p>{}</p>", s.caption));
     set(a, "caption", html);
-    let html = a.log.iter().map(|l| format!("<li>{l}</li>")).collect();
+    let html = tabs(a);
+    set(a, "tabs", html);
+    let html = if a.panel { String::new() } else { format!("<button data-do='panel' aria-label='Déplier le panneau' title='Déplier le panneau'>{}{}</button>", icons::svg(icons::UNFOLD), dot(a)) };
+    set(a, "unfold", html);
+    let html = if a.tally { tally(&v) } else { String::new() };
+    set(a, "tally", html);
+    let html = if a.journal { a.log.iter().map(|l| format!("<li>{l}</li>")).collect() } else { String::new() };
     set(a, "log", html);
     let mute = if a.sound.on() { "Couper le son" } else { "Remettre le son" };
     set(
@@ -80,6 +89,63 @@ pub fn refresh(a: &mut App) {
         "aid",
         format!("<button data-do='rules'>Règles</button><button data-do='view'>Recentrer</button><button data-do='mute'>{mute}</button><button data-do='leave'>Quitter</button>"),
     );
+}
+
+/// Pastille : un message attend dans le journal caché.
+fn dot(a: &App) -> &'static str {
+    if a.unread { "<i class='dot' role='img' aria-label='Nouveau message'></i>" } else { "" }
+}
+
+fn tabs(a: &App) -> String {
+    let tab = |cmd: &str, icon: &str, label: &str, on: bool, extra: &str| format!("<button data-do='{cmd}' aria-pressed='{on}'>{}<span>{label}</span>{extra}</button>", icons::svg(icon));
+    format!(
+        "{}{}<button data-do='panel' class='fold' aria-label='Replier le panneau' title='Replier le panneau'>{}</button>",
+        tab("journal", icons::LOG, "Journal", a.journal, dot(a)),
+        tab("tally", icons::ROLLS, "Tirages", a.tally, ""),
+        icons::svg(icons::FOLD)
+    )
+}
+
+/// Répartition des lancers : un bloc de lave par lancer, empilé sous sa somme, devant le
+/// volcan que dessine la répartition attendue de deux dés.
+fn tally(v: &View) -> String {
+    const STEP: f32 = 22.0;
+    const BASE: f32 = 112.0;
+    const ROOM: f32 = 94.0;
+    let n: u16 = v.rolls.iter().sum();
+    let head = format!("<header><b>Tirages</b><small>{n} lancer{}</small></header>", if n > 1 { "s" } else { "" });
+    if n == 0 {
+        return format!("{head}<p class='soft'>Les dés n'ont pas encore roulé.</p>");
+    }
+    let mean = |sum: usize| n as f32 * (6 - sum.abs_diff(7)) as f32 / 36.0;
+    let top = v.rolls.iter().copied().max().unwrap_or(0) as f32;
+    let unit = (ROOM / top.max(mean(7))).min(12.0);
+    let x = |sum: f32| (sum - 1.5) * STEP;
+    let peak = BASE - mean(7) * unit;
+    // L'attendu tombe à zéro pour 1 et 13 : deux pentes droites, coupées aux bords du cadre.
+    let slope = format!("M{} {BASE}L{} {peak:.1}L{} {BASE}", x(1.0), x(7.0), x(13.0));
+    let last = v.dice.map(|(a, b)| (a + b) as usize);
+    let (mut bars, mut labels) = (String::new(), String::new());
+    for (i, &k) in v.rolls.iter().enumerate() {
+        let sum = i + 2;
+        let c = x(sum as f32);
+        // Sous 4 px, les blocs se fondent en une seule colonne.
+        let (count, tall) = if unit >= 4.0 { (k, unit) } else { (k.min(1), unit * k as f32) };
+        for b in 0..count {
+            let fresh = last == Some(sum) && b + 1 == count;
+            bars += &format!("<rect class='{}' x='{:.1}' y='{:.1}' width='16' height='{:.1}' rx='1.5'/>", if fresh { "fresh" } else { "" }, c - 8.0, BASE - (b + 1) as f32 * tall, (tall - 1.5).max(1.0));
+        }
+        if k > 0 {
+            labels += &format!("<text class='n' x='{c}' y='{:.1}'>{k}</text>", BASE - k as f32 * unit - 4.0);
+        }
+        let hint = format!("Somme {sum} : {k} fois, {} attendu", format!("{:.1}", mean(sum)).replace('.', ","));
+        labels += &format!("<text class='{}' x='{c}' y='{}'>{sum}</text><rect class='hit' x='{:.1}' y='0' width='{STEP}' height='130'><title>{hint}</title></rect>", if sum == 7 { "seven" } else { "" }, BASE + 15.0, c - STEP / 2.0);
+    }
+    let read: Vec<String> = v.rolls.iter().enumerate().map(|(i, k)| format!("{} : {k}", i + 2)).collect();
+    format!(
+        "{head}<svg viewBox='0 0 242 130' role='img' aria-label='Nombre de sorties par somme. {}'><path class='mount' d='{slope}'/>{bars}<path class='ridge' d='{slope}'/>{labels}</svg><p class='soft'>En pointillé, la répartition attendue</p>",
+        read.join(", ")
+    )
 }
 
 fn home(a: &App) -> String {

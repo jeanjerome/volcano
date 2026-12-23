@@ -222,3 +222,17 @@ fn eruption_burns_big_storehouses_and_feeds_the_foothills() {
     g.play(rich, Action::Discard(Goods([1, 1, 1, 1, 0]))).unwrap();
     assert_eq!(g.phase, Phase::Ash { rolled: true });
 }
+
+#[test]
+fn every_roll_is_counted_under_its_sum() {
+    let mut g = started(5);
+    let mut expected = [0u16; 11];
+    for _ in 0..40 {
+        g.phase = Phase::Roll;
+        g.play(g.active, Action::Roll).unwrap();
+        let (a, b) = g.dice.unwrap();
+        expected[(a + b - 2) as usize] += 1;
+    }
+    assert_eq!(g.rolls, expected);
+    assert_eq!(g.view(Some(1)).rolls, expected);
+}

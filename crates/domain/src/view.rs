@@ -37,6 +37,8 @@ pub struct View {
     pub phase: Phase,
     pub turn: u32,
     pub dice: Option<(u8, u8)>,
+    /// Nombre de fois où chaque somme est sortie, de 2 à 12.
+    pub rolls: [u16; 11],
     pub offer: Option<Offer>,
     pub offers_made: u8,
     pub free_bridges: u8,
@@ -87,6 +89,7 @@ impl Game {
             phase: self.phase,
             turn: self.turn,
             dice: self.dice,
+            rolls: self.rolls,
             offer: self.offer.clone(),
             offers_made: self.offers_made,
             free_bridges: self.free_bridges,

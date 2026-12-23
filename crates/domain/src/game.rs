@@ -202,6 +202,8 @@ pub struct Game {
     pub phase: Phase,
     pub turn: u32,
     pub dice: Option<(u8, u8)>,
+    /// Nombre de fois où chaque somme est sortie, de 2 à 12.
+    pub rolls: [u16; 11],
     pub offer: Option<Offer>,
     pub offers_made: u8,
     pub free_bridges: u8,
@@ -232,6 +234,7 @@ impl Game {
             phase: Phase::SetupPost,
             turn: 0,
             dice: None,
+            rolls: [0; 11],
             offer: None,
             offers_made: 0,
             free_bridges: 0,
@@ -389,6 +392,7 @@ impl Game {
         }
         let (a, b) = (1 + self.rng.below(6) as u8, 1 + self.rng.below(6) as u8);
         self.dice = Some((a, b));
+        self.rolls[(a + b - 2) as usize] += 1;
         ev.push(Event::Rolled(self.active, a, b));
         if a + b == 7 {
             self.erupt(ev);

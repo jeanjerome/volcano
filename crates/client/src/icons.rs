@@ -21,6 +21,10 @@ pub const CITADEL: &str = "M11 1c1 2 3 2.500 3 4.500h-4C10 4 11 3 11 1zM8 6h8v5l
 pub const TRADE: &str = "M2 8h13V4l7 6-7 6v-4H2zM22 17H9v-3l-6 5 6 5v-3h13z";
 pub const DICE: &str = "M3 3h18v18H3zM7 7v3h3V7zM14 14v3h3v-3zM14 7v3h3V7zM7 14v3h3v-3z";
 pub const NEXT: &str = "M4 3l11 9-11 9zM17 3h4v18h-4z";
+pub const LOG: &str = "M3 4h18v3H3zM3 10.500h18v3H3zM3 17h11v3H3z";
+pub const ROLLS: &str = "M2 16h4v5H2zM7.300 10h4v11h-4zM12.700 3h4v18h-4zM18 13h4v8h-4z";
+pub const FOLD: &str = "M4 4h3l6 8-6 8H4l6-8zM12 4h3l6 8-6 8h-3l6-8z";
+pub const UNFOLD: &str = "M20 4h-3l-6 8 6 8h3l-6-8zM12 4H9l-6 8 6 8h3l-6-8z";
 
 pub fn svg(path: &str) -> String {
     format!("<svg viewBox='0 0 24 24' aria-hidden='true'><path fill-rule='evenodd' d='{path}'/></svg>")

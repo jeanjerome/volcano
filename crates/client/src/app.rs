@@ -15,6 +15,8 @@ pub fn clan(p: usize) -> [f32; 3] {
 /// Zones couvertes par l'interface, en pixels.
 pub const LEFT: f32 = 250.0;
 pub const RIGHT: f32 = 290.0;
+/// Marge de droite quand le panneau est replié.
+pub const FOLDED: f32 = 12.0;
 pub const BOTTOM: f32 = 222.0;
 
 /// Ordre des piles de ressources dans la main, de gauche à droite : bambou et nacre, qui
@@ -140,6 +142,14 @@ pub struct App {
     pub pulses: Vec<(usize, f64)>,
     pub ash_move: Option<(V3, f64)>,
     pub cache: HashMap<&'static str, String>,
+    /// Panneau latéral déplié, et ce qu'il montre.
+    pub panel: bool,
+    pub journal: bool,
+    pub tally: bool,
+    /// Un message d'un joueur est arrivé pendant que le journal était caché.
+    pub unread: bool,
+    /// Marge de droite du moment ; elle glisse quand le panneau se plie.
+    pub right: f32,
     pub has_server: bool,
     pub solo: bool,
     staged: bool,
@@ -190,6 +200,7 @@ impl App {
         let win = web_sys::window().unwrap();
         let has_server = win.location().protocol().unwrap_or_default().starts_with("http")
             && js_sys::Reflect::get(&win, &"VOLCANO_SOLO".into()).map(|v| v.is_falsy()).unwrap_or(true);
+        let panel = recall("panneau") != "0";
         let mut app = App {
             r,
             link: Link::None,
@@ -225,6 +236,11 @@ impl App {
             pulses: vec![],
             ash_move: None,
             cache: HashMap::new(),
+            panel,
+            journal: recall("journal") != "0",
+            tally: recall("tirages") == "1",
+            unread: false,
+            right: if panel { RIGHT } else { FOLDED },
             has_server,
             solo: false,
             staged: false,
@@ -322,6 +338,14 @@ impl App {
             self.throw = None;
             self.dirty = true;
         }
+        let edge = if self.panel { RIGHT } else { FOLDED };
+        if self.right != edge {
+            self.right += (edge - self.right) * (1.0 - (-14.0 * self.dt).exp());
+            if (edge - self.right).abs() < 0.5 {
+                self.right = edge;
+            }
+            self.dirty = true;
+        }
         // Certaines zones attendent la fin d'une animation : on les redessine à ce moment-là.
         let busy = t < self.busy_until;
         self.dirty |= self.was_busy && !busy;
@@ -413,6 +437,7 @@ impl App {
                 self.log.push(format!("<b class='c{seat}'>{}</b> {}", self.name_of(seat), ui::esc(&text)));
                 if seat != self.seat {
                     self.sound.card(0);
+                    self.unread = !(self.panel && self.journal);
                 }
             }
             ServerMsg::Refused(why) => {
@@ -443,6 +468,7 @@ impl App {
         self.inbox.clear();
         self.busy_until = 0.0;
         self.staged = false;
+        self.unread = false;
         self.flights.clear();
         self.cam.goal = (self.cam.yaw, 0.72, 1.0);
         self.dirty = true;
@@ -699,7 +725,7 @@ impl App {
     pub fn margins(&self) -> (f32, f32, f32) {
         match self.screen {
             Screen::Home | Screen::Lobby => (470.0f32.min(self.r.size.0 * 0.5), 0.0, 0.0),
-            Screen::Game => (LEFT, RIGHT, BOTTOM),
+            Screen::Game => (LEFT, self.right, BOTTOM),
         }
     }
 
@@ -708,7 +734,7 @@ impl App {
         V3(q[0] / q[3] * self.r.size.0 / 2., q[1] / q[3] * self.r.size.1 / 2., 0.)
     }
     pub fn free_center(&self) -> V3 {
-        V3((LEFT - RIGHT) / 2., BOTTOM / 2., 0.)
+        V3((LEFT - self.right) / 2., BOTTOM / 2., 0.)
     }
     fn bank_px(&self) -> V3 {
         V3(self.free_center().0, self.r.size.1 / 2. + 90., 0.)
@@ -730,7 +756,7 @@ impl App {
     }
     pub fn slot_px(&self, s: Slot) -> V3 {
         let n = self.view.as_ref().map_or(0, |v| v.omens.len()) as f32;
-        let room = (self.r.size.0 - LEFT - RIGHT - 20.0).max(560.0);
+        let room = (self.r.size.0 - LEFT - self.right - 20.0).max(560.0);
         let gap = 110.0f32.min(room / 5.2);
         let tight = if n > 0. { ((room - 5. * gap - 26.) / n).clamp(26., 84.) } else { 0. };
         let width = 5. * gap + if n > 0. { 26. + (n - 1.) * tight + gap } else { 0. };
@@ -913,6 +939,16 @@ impl App {
             "mute" => {
                 self.sound.toggle();
                 keep("muet", if self.sound.on() { "0" } else { "1" });
+            }
+            "panel" | "journal" | "tally" => {
+                let (on, key) = match verb {
+                    "panel" => (&mut self.panel, "panneau"),
+                    "journal" => (&mut self.journal, "journal"),
+                    _ => (&mut self.tally, "tirages"),
+                };
+                *on = !*on;
+                keep(key, if *on { "1" } else { "0" });
+                self.unread &= !(self.panel && self.journal);
             }
             "view" => self.cam.goal = (0.0, 0.88, 1.0),
             "close" => {

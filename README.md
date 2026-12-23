@@ -23,6 +23,9 @@ puis saisissent le code de la table.
 
 Souris : glisser pour tourner autour du plateau, molette pour zoomer, survol d'une carte pour l'animer.
 
+Le panneau de droite se replie pour agrandir la vue du plateau. « Journal » y montre ou cache le fil de la
+partie et les messages, « Tirages » la répartition des lancers de dés. Ces choix sont retenus d'une partie à l'autre.
+
 ## Pourquoi on ne peut pas tricher
 
 - Le serveur lance les dés, mélange les présages et valide chaque coup. Le navigateur ne fait que proposer.
