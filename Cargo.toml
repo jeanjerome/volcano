@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = ["crates/domain", "crates/bot", "crates/application", "crates/server", "crates/client", "crates/xtask"]
+default-members = ["crates/domain", "crates/bot", "crates/application", "crates/xtask"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+domain = { path = "crates/domain" }
+bot = { path = "crates/bot" }
+application = { path = "crates/application" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+strip = "debuginfo"

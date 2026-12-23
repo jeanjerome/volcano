@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volcano</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23e2552c' d='M8 9h8l6 13H2z'/><path fill='%23ffb545' d='M12 1c.8 3 3 4 3 7H9c0-3 2-3.500 3-7z'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+<canvas id="sea" aria-label="Plateau de jeu en 3D"></canvas>
+<main id="page"><div class="sheet"><h1>Volcano</h1><p>Chargement de l'archipel…</p></div></main>
+<div id="game">
+  <ul id="clans"></ul>
+  <div id="banner" aria-live="polite"></div>
+  <aside><div id="aid"></div><ul id="log"></ul><input id="mot" maxlength="160" placeholder="Écrire à la table" data-enter="chat" autocomplete="off" aria-label="Message"></aside>
+  <div id="offer"></div>
+  <div id="bar"></div>
+  <div id="badges"></div>
+  <div id="caption"></div>
+  <div id="dialog"></div>
+</div>
+<div id="notice" role="alert"></div>
+<script type="module">
+import init from "./client.js";
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+[package]
+name = "domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Le domaine ne dépend de rien. `serde` n'est qu'une option, activée par les
+# couches externes qui doivent transporter les types sur le réseau.
+[features]
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { workspace = true, optional = true }
