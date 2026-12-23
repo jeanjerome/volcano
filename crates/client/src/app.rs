@@ -1,5 +1,5 @@
 //! État du client : ce qu'on voit, ce qu'on tient à la souris, ce qui s'anime.
-use crate::{gl::*, link::Link, math::*, mesh::rgb, models, models::Face, sound::Sound, ui};
+use crate::{fauna::Fauna, gl::*, link::Link, math::*, mesh::rgb, models, models::Face, sound::Sound, ui};
 use application::{ClientMsg, Lobby, ServerMsg};
 use domain::*;
 use std::collections::{HashMap, VecDeque};
@@ -135,6 +135,7 @@ pub struct App {
     pub throw: Option<Throw>,
     pub show: Option<Show>,
     pub sparks: Vec<Spark>,
+    pub fauna: Fauna,
     pub born: HashMap<(Tool2, usize), f64>,
     pub pulses: Vec<(usize, f64)>,
     pub ash_move: Option<(V3, f64)>,
@@ -219,6 +220,7 @@ impl App {
             throw: None,
             show: None,
             sparks: vec![],
+            fauna: Fauna::default(),
             born: HashMap::new(),
             pulses: vec![],
             ash_move: None,
@@ -289,6 +291,7 @@ impl App {
     pub fn frame(&mut self, t: f64) {
         self.step(t);
         self.sound.warm();
+        self.swim();
         let f = crate::scene::compose(self);
         self.r.render(&f);
     }
@@ -452,6 +455,7 @@ impl App {
             self.topo = view.table.topology().clone();
             let _ = self.r.coast(&self.topo);
             self.born.clear();
+            self.fauna = Fauna::default();
             self.flights.clear();
             self.log.clear();
             self.dialog = Dialog::None;
@@ -690,6 +694,14 @@ impl App {
     }
 
     // ——— Repères à l'écran (pixels, origine au centre, y vers le haut) ———
+
+    /// Bords de l'écran occupés par l'interface : gauche, droite, bas.
+    pub fn margins(&self) -> (f32, f32, f32) {
+        match self.screen {
+            Screen::Home | Screen::Lobby => (470.0f32.min(self.r.size.0 * 0.5), 0.0, 0.0),
+            Screen::Game => (LEFT, RIGHT, BOTTOM),
+        }
+    }
 
     pub fn project(&self, p: V3) -> V3 {
         let q = self.vp.apply(p);

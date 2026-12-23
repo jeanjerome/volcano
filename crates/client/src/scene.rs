@@ -1,5 +1,5 @@
 //! Compose l'image : place la caméra, le plateau, les pièces, les dés et les cartes.
-use crate::{app::*, gl::*, math::*, models, models::Face};
+use crate::{app::*, fauna, gl::*, math::*, models, models::Face};
 use domain::*;
 use std::f32::consts::{PI, TAU};
 
@@ -13,6 +13,7 @@ pub fn compose(a: &mut App) -> Frame {
     let mut f = Frame { vp: Some(a.vp), eye: a.eye, time: t % 1000.0, ..Frame::default() };
     let Some(v) = a.view.clone() else { return f };
     world(a, &v, &mut f, t);
+    fauna::draw(a, &mut f);
     smoke(a, &v, &mut f, t);
     sparks(a, &mut f);
     if a.screen == Screen::Game {
@@ -34,10 +35,7 @@ fn camera(a: &mut App, w: f32, h: f32) {
     a.cam.yaw += (a.cam.goal.0 - a.cam.yaw) * k_yaw;
     a.cam.pitch += (a.cam.goal.1 - a.cam.pitch) * k;
     a.cam.zoom += (a.cam.goal.2 - a.cam.zoom) * k;
-    let (left, right, bottom) = match a.screen {
-        Screen::Home | Screen::Lobby => (470.0f32.min(w * 0.5), 0.0, 0.0),
-        Screen::Game => (LEFT, RIGHT, BOTTOM),
-    };
+    let (left, right, bottom) = a.margins();
     // Distance qui fait tenir l'archipel dans l'espace laissé libre.
     let (tan, p) = ((FOV / 2.0).tan(), a.cam.pitch);
     let (fw, fh) = ((w - left - right).max(200.0), (h - bottom - 30.0).max(200.0));

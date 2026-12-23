@@ -134,6 +134,8 @@ pub enum Model {
     Post,
     Citadel,
     Boat,
+    Dolphin,
+    Shark,
     Die,
     Dot,
     Halo,
@@ -154,6 +156,8 @@ impl Model {
             Model::Halo => 7,
             Model::Frame(f) => 8 + f.index(),
             Model::Scene(f) => 18 + f.index(),
+            Model::Dolphin => 28,
+            Model::Shark => 29,
         }
     }
 }
@@ -292,7 +296,7 @@ impl Renderer {
             water,
             decal,
             sprite,
-            parts: (0..28).map(|_| None).collect(),
+            parts: (0..30).map(|_| None).collect(),
             sea,
             flat,
             puff,
@@ -307,6 +311,8 @@ impl Renderer {
         me.set(Model::Post, &models::post());
         me.set(Model::Citadel, &models::citadel());
         me.set(Model::Boat, &models::boat());
+        me.set(Model::Dolphin, &models::dolphin());
+        me.set(Model::Shark, &models::shark());
         me.set(Model::Die, &models::die());
         me.set(Model::Dot, &models::ring(0.0, 0.15, 18));
         me.set(Model::Halo, &models::ring(0.80, 0.90, 6));

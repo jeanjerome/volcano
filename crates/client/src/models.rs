@@ -285,9 +285,8 @@ fn volcano(m: &mut Mesh, rng: &mut Rng) {
 
 /// Tout le décor fixe d'une donne, fusionné en un seul maillage.
 pub fn board(table: &Table) -> Mesh {
-    let mut rng = Rng::new(table.tiles.iter().fold(7, |a, t| a * 31 + t.number as u64));
+    let mut rng = Rng::new(seed(table));
     let t = table.topology();
-    let reach = reach(t);
     Mesh::build(|m| {
         for h in 0..t.hexes.len() {
             let p = tile_pos(t, h);
@@ -309,17 +308,30 @@ pub fn board(table: &Table) -> Mesh {
             let _ = a;
         }
         // Récifs épars au large, hors de portée des îlots.
-        for i in 0..26 {
-            let a = i as f32 * 2.399 + rng.unit();
-            let r = reach + 2.8 + 5.5 * rng.unit();
-            let p = V3(a.cos() * r, -0.1, a.sin() * r);
-            let s = 0.12 + 0.26 * rng.unit();
+        for (i, (p, s)) in reefs(table).into_iter().enumerate() {
             rock(m, p, s, 0x4a4346, &mut rng);
             if i % 3 == 0 {
                 rock(m, p + V3(0.3, 0., 0.16), 0.16, 0x5a5052, &mut rng);
             }
         }
     })
+}
+
+/// Graine du décor, propre à chaque donne.
+fn seed(table: &Table) -> u64 {
+    table.tiles.iter().fold(7, |a, t| a * 31 + t.number as u64)
+}
+
+/// Position et rayon des récifs.
+pub fn reefs(table: &Table) -> Vec<(V3, f32)> {
+    let (mut rng, reach) = (Rng::new(seed(table) ^ 0x5EA), reach(table.topology()));
+    (0..26)
+        .map(|i| {
+            let a = i as f32 * 2.399 + rng.unit();
+            let r = reach + 2.8 + 5.5 * rng.unit();
+            (V3(a.cos() * r, -0.1, a.sin() * r), 0.12 + 0.26 * rng.unit())
+        })
+        .collect()
 }
 
 /// Ponton de mouillage, tourné vers le large (+x).
@@ -433,6 +445,69 @@ pub fn boat() -> Mesh {
         }
         m.rod(V3(0.02, -0.02, 0.), V3(0.02, 0.5, 0.), 0.012, 0.008, 5, paint(0xb98a5a, WOOD));
         m.tri(V3(0.02, 0.07, 0.), V3(0.02, 0.48, 0.), V3(-0.24, 0.12, 0.05), paint(0xf6ead0, LEAF));
+    })
+}
+
+/// Corps fuselé le long de x. Chaque section donne (x, hauteur du centre, demi-largeur,
+/// demi-hauteur) ; le dos est sombre et le ventre clair.
+fn hull(m: &mut Mesh, ribs: &[(f32, f32, f32, f32)], back: Paint, belly: Paint) {
+    let n = 14;
+    let at = |i: usize, j: usize| {
+        let ((x, y, w, h), a) = (ribs[i], j as f32 / n as f32 * TAU);
+        (V3(x, y + a.sin() * h, a.cos() * w), V3(0., a.sin() * w, a.cos() * h).norm())
+    };
+    for i in 0..ribs.len() - 1 {
+        for j in 0..n {
+            let (p, q, r, s) = (at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
+            let col = if ((j as f32 + 0.5) / n as f32 * TAU).sin() < -0.3 { belly } else { back };
+            m.soft([p.0, q.0, r.0], [p.1, q.1, r.1], col);
+            m.soft([p.0, r.0, s.0], [p.1, r.1, s.1], col);
+        }
+    }
+}
+
+/// Nageoire en éventail : un contour, épaissi de part et d'autre de son plan.
+fn fin(m: &mut Mesh, rim: &[V3], thick: V3, col: Paint) {
+    let c = rim.iter().fold(V3(0., 0., 0.), |a, p| a + *p * (1.0 / rim.len() as f32));
+    for i in 0..rim.len() {
+        let (a, b) = (rim[i], rim[(i + 1) % rim.len()]);
+        m.tri(a, b, c + thick, col);
+        m.tri(b, a, c - thick, col);
+    }
+}
+
+/// Dauphin en plein bond, nez vers +x, le corps arqué.
+pub fn dolphin() -> Mesh {
+    let (back, belly) = (paint(0x5c7f99, GLOSS), paint(0xe6eef0, GLOSS));
+    Mesh::build(|m| {
+        let arch = |x: f32| -0.42 * x * x;
+        let ribs = [(0.45, 0.012, 0.01), (0.43, 0.022, 0.017), (0.35, 0.03, 0.026), (0.32, 0.055, 0.052), (0.25, 0.078, 0.08), (0.13, 0.092, 0.1), (0.0, 0.092, 0.1), (-0.13, 0.072, 0.08), (-0.26, 0.038, 0.05), (-0.36, 0.018, 0.028), (-0.41, 0.008, 0.012)]
+            .map(|(x, w, h)| (x, arch(x) - if x > 0.33 { 0.018 } else { 0.0 }, w, h));
+        hull(m, &ribs, back, belly);
+        let dark = back.shade(0.8);
+        fin(m, &[V3(0.06, 0.09, 0.), V3(0.0, 0.17, 0.), V3(-0.07, 0.215, 0.), V3(-0.055, 0.15, 0.), V3(-0.06, 0.085, 0.)], V3(0., 0., 0.012), dark);
+        let y = arch(-0.4);
+        for s in [-1.0, 1.0] {
+            fin(m, &[V3(-0.36, y + 0.01, 0.), V3(-0.43, y - 0.01, s * 0.1), V3(-0.51, y - 0.03, s * 0.17), V3(-0.47, y - 0.015, s * 0.07), V3(-0.44, y - 0.005, 0.)], V3(0., 0.01, 0.), dark);
+            fin(m, &[V3(0.19, -0.05, s * 0.07), V3(0.12, -0.1, s * 0.15), V3(0.03, -0.14, s * 0.19), V3(0.08, -0.07, s * 0.08)], V3(0., 0.01, 0.), dark);
+            m.with(M4::t(0.29, arch(0.29) + 0.012, s * 0.064), |m| m.ball(0.011, 5, paint(0x10151a, GLOSS)));
+        }
+    })
+}
+
+/// Requin, nez vers +x. L'origine est au centre du corps, le dos à 0,1 au-dessus.
+pub fn shark() -> Mesh {
+    let (back, belly) = (paint(0x43525c, GLOSS), paint(0xdfe5e4, GLOSS));
+    Mesh::build(|m| {
+        let ribs = [(0.55, 0.01, 0.008), (0.5, 0.04, 0.028), (0.4, 0.075, 0.058), (0.25, 0.105, 0.088), (0.08, 0.112, 0.1), (-0.1, 0.095, 0.09), (-0.28, 0.06, 0.062), (-0.44, 0.028, 0.034), (-0.54, 0.012, 0.02)]
+            .map(|(x, w, h)| (x, 0.0, w, h));
+        hull(m, &ribs, back, belly);
+        let dark = back.shade(0.72);
+        fin(m, &[V3(0.14, 0.09, 0.), V3(0.05, 0.22, 0.), V3(-0.05, 0.325, 0.), V3(-0.075, 0.31, 0.), V3(-0.065, 0.2, 0.), V3(-0.08, 0.08, 0.)], V3(0., 0., 0.018), dark);
+        fin(m, &[V3(-0.5, 0., 0.), V3(-0.6, 0.12, 0.), V3(-0.72, 0.24, 0.), V3(-0.66, 0.08, 0.), V3(-0.61, 0.0, 0.), V3(-0.66, -0.12, 0.), V3(-0.56, -0.05, 0.)], V3(0., 0., 0.012), dark);
+        for s in [-1.0, 1.0] {
+            fin(m, &[V3(0.24, -0.005, s * 0.09), V3(0.12, -0.005, s * 0.24), V3(0.02, -0.01, s * 0.33), V3(0.08, -0.005, s * 0.1)], V3(0., 0.012, 0.), dark);
+        }
     })
 }
 
