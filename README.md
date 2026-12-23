@@ -35,8 +35,8 @@ The full rules are in the game, behind the "Rules" button.
 You need [Rust](https://rustup.rs), on the hosting computer only.
 
 ```sh
-git clone https://github.com/jeanjerome/vulcano.git
-cd vulcano
+git clone https://github.com/jeanjerome/volcano.git
+cd volcano
 cargo xtask run
 ```
 
