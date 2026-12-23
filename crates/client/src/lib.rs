@@ -10,6 +10,7 @@ mod mesh;
 mod models;
 mod scene;
 mod sound;
+mod synth;
 mod ui;
 
 use app::App;

@@ -74,7 +74,7 @@ pub fn refresh(a: &mut App) {
     set(a, "caption", html);
     let html = a.log.iter().map(|l| format!("<li>{l}</li>")).collect();
     set(a, "log", html);
-    let mute = if a.sound.on { "Couper le son" } else { "Remettre le son" };
+    let mute = if a.sound.on() { "Couper le son" } else { "Remettre le son" };
     set(
         a,
         "aid",

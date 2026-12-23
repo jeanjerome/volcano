@@ -25,6 +25,6 @@ features = [
   "CanvasRenderingContext2d", "CanvasWindingRule", "Path2d", "TextMetrics", "FontFaceSet", "ScrollBehavior",
   "WebGl2RenderingContext", "WebGlProgram", "WebGlShader", "WebGlBuffer", "WebGlTexture", "WebGlFramebuffer",
   "WebGlUniformLocation", "WebGlVertexArrayObject", "WebGlContextAttributes",
-  "AudioContext", "AudioContextState", "AudioDestinationNode", "AudioNode", "AudioParam", "AudioBuffer", "AudioBufferSourceNode", "BiquadFilterNode",
-  "BiquadFilterType", "GainNode", "OscillatorNode", "OscillatorType", "BaseAudioContext", "AudioScheduledSourceNode"
+  "AudioContext", "AudioContextState", "AudioDestinationNode", "AudioNode", "AudioParam", "AudioBuffer", "AudioBufferOptions",
+  "AudioBufferSourceNode", "DynamicsCompressorNode", "GainNode", "BaseAudioContext", "AudioScheduledSourceNode"
 ]

@@ -288,6 +288,7 @@ impl App {
 
     pub fn frame(&mut self, t: f64) {
         self.step(t);
+        self.sound.warm();
         let f = crate::scene::compose(self);
         self.r.render(&f);
     }
@@ -572,24 +573,28 @@ impl App {
             }
             Event::BoughtOmen { who, omen } => {
                 self.fly(omen.map(Face::Omen), self.bank_px(), who, 0.0, None);
-                self.sound.omen();
+                self.sound.chime();
                 wait(self, 0.8);
             }
             Event::BuiltBridge { edge, .. } => {
                 self.born.insert((Tool2::Edge, edge), now);
-                self.sound.thunk();
+                self.sound.bridge();
                 wait(self, 0.5);
             }
             Event::BuiltPost { node, .. } | Event::BuiltCitadel { node, .. } => {
                 self.born.insert((Tool2::Node, node), now);
                 let p = models::node_pos(&self.topo, node);
                 self.dust(p);
-                self.sound.thunk();
+                if matches!(e, Event::BuiltCitadel { .. }) {
+                    self.sound.citadel();
+                } else {
+                    self.sound.post();
+                }
                 wait(self, 0.6);
             }
             Event::Eruption => {
                 self.burst(models::crater(&self.topo), 130, true);
-                self.sound.rumble();
+                self.sound.eruption();
                 wait(self, 1.1);
             }
             Event::AshMoved { .. } => {
@@ -894,8 +899,8 @@ impl App {
             "board" => self.dialog = Dialog::Board,
             "results" => self.dialog = Dialog::None,
             "mute" => {
-                self.sound.on = !self.sound.on;
-                keep("muet", if self.sound.on { "0" } else { "1" });
+                self.sound.toggle();
+                keep("muet", if self.sound.on() { "0" } else { "1" });
             }
             "view" => self.cam.goal = (0.0, 0.88, 1.0),
             "close" => {
