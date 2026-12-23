@@ -1,4 +1,4 @@
-# Volcano
+# Volcano 🌋
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Rust: stable](https://img.shields.io/badge/rust-stable-b7410e.svg?logo=rust&logoColor=white)](rust-toolchain.toml)
