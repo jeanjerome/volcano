@@ -5,7 +5,7 @@ fn check(g: &Game) {
     // Conservation : réserve + mains = quantité de départ.
     for r in Res::ALL {
         let held: u32 = g.players.iter().map(|p| p.hand.get(r) as u32).sum();
-        assert_eq!(held + g.bank.get(r) as u32, BANK as u32, "fuite de {}", r.name());
+        assert_eq!(held + g.bank.get(r) as u32, BANK as u32, "fuite de {r:?}");
     }
     let t = g.table.topology();
     for e in &t.edges {
@@ -22,7 +22,7 @@ fn play(seed: u64, n: usize) -> (usize, Game) {
         // Les réponses des autres passent avant le joueur actif.
         let order = (1..=n).map(|k| (g.active + k) % n);
         let (who, a) = order.into_iter().find_map(|p| bot::decide(&g.view(Some(p))).map(|a| (p, a))).expect("partie bloquée");
-        g.play(who, a).unwrap_or_else(|e| panic!("graine {seed}: {who} {a:?} refusé: {e} ({:?})", g.phase));
+        g.play(who, a).unwrap_or_else(|e| panic!("graine {seed}: {who} {a:?} refusé: {e:?} ({:?})", g.phase));
         check(&g);
     }
     panic!("graine {seed}: partie sans fin au tour {}", g.turn);

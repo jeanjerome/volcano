@@ -56,6 +56,12 @@ impl Post {
     }
 }
 
+/// Le terminal parle français si le système le fait, anglais sinon.
+fn t(fr: &'static str, en: &'static str) -> &'static str {
+    let locale = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()));
+    if locale.is_some_and(|l| l.starts_with("fr")) { fr } else { en }
+}
+
 fn entropy() -> u64 {
     getrandom::u64().expect("source de hasard du système indisponible")
 }
@@ -76,7 +82,7 @@ async fn main() {
         match (a.as_str(), args.next().and_then(|p| p.parse().ok())) {
             ("--port" | "-p", Some(p)) => port = p,
             _ => {
-                eprintln!("Usage : volcano [--port 8080]");
+                eprintln!("{} volcano [--port 8080]", t("Usage :", "Usage:"));
                 std::process::exit(2);
             }
         }
@@ -84,18 +90,18 @@ async fn main() {
     let listener = match tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("Le port {port} n'est pas disponible ({e}).\nEssaie avec un autre : --port 9000");
+            eprintln!("Port {port} : {} ({e}).\n{} --port 9000", t("indisponible", "unavailable"), t("Essaie avec un autre :", "Try another one:"));
             std::process::exit(1);
         }
     };
     let urls: Vec<String> = lan_ip().map(|ip| format!("http://{ip}:{port}")).into_iter().collect();
 
-    println!("\n  Volcano est prêt.\n");
-    println!("  Sur cet ordinateur    http://localhost:{port}");
+    println!("\n  {}\n", t("Volcano est prêt.", "Volcano is ready."));
+    println!("  {}    http://localhost:{port}", t("Sur cet ordinateur ", "On this computer   "));
     for u in &urls {
-        println!("  Sur le réseau local   {u}");
+        println!("  {}    {u}", t("Sur le réseau local", "On the local network"));
     }
-    println!("\n  Ctrl+C pour arrêter.\n");
+    println!("\n  {}\n", t("Ctrl+C pour arrêter.", "Press Ctrl+C to stop."));
 
     let post = Arc::new(Post {
         hub: Mutex::new(Hub::new(Box::new(entropy), urls)),
@@ -120,7 +126,7 @@ async fn main() {
     axum::serve(listener, app)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
-            println!("  À bientôt !");
+            println!("  {}", t("À bientôt !", "See you soon!"));
             std::process::exit(0);
         })
         .await

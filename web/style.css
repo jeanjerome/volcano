@@ -47,6 +47,8 @@ label { font-weight: 700; }
 .seats .free { background: none; border: 1px dashed var(--trait); color: var(--sourd); } .seats .free span { margin-right: auto; } .seats .free button { padding: 6px 11px; }
 .wait { padding: 12px 0; }
 
+.links { display: flex; justify-content: space-between; }
+
 /* Partie */
 body:not([data-screen="game"]) #game { display: none; }
 #game > * { position: fixed; }
@@ -77,7 +79,7 @@ body[data-panel="folded"] aside { visibility: hidden; transition: visibility 0s 
 #tally text { fill: var(--sourd); font-size: 12px; font-weight: 600; text-anchor: middle; font-variant-numeric: tabular-nums; } #tally text.n { fill: var(--os); font-weight: 750; paint-order: stroke; stroke: var(--roche); stroke-width: 3px; stroke-linejoin: round; } #tally text.seven { fill: #ffb27d; font-weight: 800; }
 @keyframes tombe { from { transform: translateY(-60px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #tally rect.fresh { animation: none; } }
-#aid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #aid button { padding: 8px 6px; font-size: 14px; background: var(--roche); }
+#aid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #aid button:last-child { grid-column: 1 / -1; } #aid button { padding: 8px 6px; font-size: 14px; background: var(--roche); }
 #log { flex: 1; overflow-y: auto; background: var(--roche); border: 1px solid var(--trait); border-radius: 10px; padding: 10px 12px; font-size: 14px; scrollbar-color: #6d575e transparent; scrollbar-width: thin; }
 #log li { padding: 3px 0; overflow-wrap: anywhere; } #log em { color: #ffb27d; font-style: normal; } #log .r { font-size: 15px; }
 #bar { left: 250px; right: var(--droite); bottom: 170px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }

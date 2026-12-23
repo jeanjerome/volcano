@@ -16,9 +16,6 @@ pub enum Res {
 
 impl Res {
     pub const ALL: [Res; 5] = [Res::Bamboo, Res::Coral, Res::Taro, Res::Pearl, Res::Obsidian];
-    pub fn name(self) -> &'static str {
-        ["bambou", "corail", "taro", "nacre", "obsidienne"][self as usize]
-    }
 }
 
 /// Un lot de ressources, indexé par `Res`.

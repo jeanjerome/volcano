@@ -332,6 +332,13 @@ impl Renderer {
         Ok(())
     }
 
+    /// Repeint les titres des cartes dans la langue courante.
+    pub fn reletter(&mut self) -> Result<(), JsValue> {
+        let atlas = atlas_texture(&self.gl)?;
+        self.gl.delete_texture(Some(&std::mem::replace(&mut self.atlas, atlas)));
+        Ok(())
+    }
+
     pub fn set(&mut self, m: Model, mesh: &Mesh) {
         let slot = m.slot();
         let mut p = self.parts[slot].take().unwrap_or_else(|| part(&self.gl, &[3, 3, 4]));

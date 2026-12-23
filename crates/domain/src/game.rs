@@ -1,5 +1,4 @@
 use crate::{Building, EdgeId, Goods, NodeId, Res, Rng, Table, TileId, VOLCANO};
-use std::fmt;
 
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
@@ -142,6 +141,7 @@ impl Event {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum Refusal {
     NotYourTurn,
     NotNow,
@@ -157,27 +157,6 @@ pub enum Refusal {
     PickVictim,
     BadTrade,
     TraderShort,
-}
-
-impl fmt::Display for Refusal {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(match self {
-            Refusal::NotYourTurn => "Ce n'est pas à toi de jouer.",
-            Refusal::NotNow => "Impossible à ce moment du tour.",
-            Refusal::BadSpot => "On ne peut pas construire ici.",
-            Refusal::TooPoor => "Il te manque des ressources.",
-            Refusal::NoPieceLeft => "Tu n'as plus de pièce de ce type.",
-            Refusal::BankEmpty => "La réserve est vide pour cette ressource.",
-            Refusal::DeckEmpty => "Il n'y a plus de présages.",
-            Refusal::NoSuchOmen => "Tu n'as pas ce présage.",
-            Refusal::OmenTooFresh => "Un présage acheté ce tour-ci attend le tour suivant.",
-            Refusal::OneOmenPerTurn => "Un seul présage par tour.",
-            Refusal::BadDiscard => "La défausse ne correspond pas au nombre demandé.",
-            Refusal::PickVictim => "Choisis à qui prendre une carte.",
-            Refusal::BadTrade => "Cet échange n'est pas valable.",
-            Refusal::TraderShort => "L'un des deux n'a plus de quoi honorer l'échange.",
-        })
-    }
 }
 
 #[derive(Clone, Debug, Default)]

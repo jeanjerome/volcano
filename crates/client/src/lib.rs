@@ -5,6 +5,7 @@ mod app;
 mod fauna;
 mod gl;
 mod icons;
+mod lang;
 mod link;
 mod math;
 mod mesh;
@@ -43,13 +44,20 @@ pub fn start() -> Result<(), JsValue> {
     console_error_panic_hook::set_once();
     let win = web_sys::window().unwrap();
     let doc = win.document().unwrap();
+    lang::choose(lang::Lang::detect(&app::recall("langue")));
     // La police sert aussi à graver les galets : on l'attend avant de peindre l'atlas.
     let ready = doc.fonts().load("800 40px \"Bricolage Grotesque\"");
     let go = Closure::<dyn FnMut(JsValue)>::new(|_| {
         if let Err(e) = boot() {
             let doc = web_sys::window().unwrap().document().unwrap();
             doc.get_element_by_id("page").unwrap().set_inner_html(
-                "<div class='sheet'><h1>Volcano</h1><p>Ce navigateur n'arrive pas à afficher la 3D (WebGL 2). Essaie avec une version récente de Chrome, Firefox, Edge ou Safari, et vérifie que l'accélération matérielle est activée.</p></div>",
+                &format!(
+                "<div class='sheet'><h1>Volcano</h1><p>{}</p></div>",
+                lang::t(
+                    "Ce navigateur n'arrive pas à afficher la 3D (WebGL 2). Essaie avec une version récente de Chrome, Firefox, Edge ou Safari, et vérifie que l'accélération matérielle est activée.",
+                    "This browser can't display 3D (WebGL 2). Try a recent version of Chrome, Firefox, Edge or Safari, and check that hardware acceleration is turned on.",
+                )
+            ),
             );
             let _ = doc.body().unwrap().set_attribute("data-erreur", &format!("{e:?}"));
         }

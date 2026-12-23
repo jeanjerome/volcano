@@ -100,7 +100,8 @@ fn cheating_is_refused() {
     let v = view(&out, 1).unwrap();
     // Jouer hors de son tour, relancer, se servir dans la réserve : tout est refusé.
     let (on, off) = if v.active == 0 { (1, 2) } else { (2, 1) };
-    assert!(refused(&h.handle(off, ClientMsg::Play(Action::Roll), 0.0)));
+    let out = h.handle(off, ClientMsg::Play(Action::Roll), 0.0);
+    assert!(matches!(out[..], [(_, ServerMsg::Refused(Why::Rule(Refusal::NotYourTurn)))]), "{out:?}");
     for a in [
         Action::Roll,
         Action::EndTurn,

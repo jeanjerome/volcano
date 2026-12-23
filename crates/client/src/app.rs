@@ -1,5 +1,5 @@
 //! État du client : ce qu'on voit, ce qu'on tient à la souris, ce qui s'anime.
-use crate::{fauna::Fauna, gl::*, link::Link, math::*, mesh::rgb, models, models::Face, sound::Sound, ui};
+use crate::{fauna::Fauna, gl::*, lang::{self, t, tr}, link::Link, math::*, mesh::rgb, models, models::Face, sound::Sound, ui};
 use application::{ClientMsg, Lobby, ServerMsg};
 use domain::*;
 use std::collections::{HashMap, VecDeque};
@@ -56,6 +56,15 @@ pub enum Screen {
     Home,
     Lobby,
     Game,
+}
+
+/// Une ligne du journal, mise en mots à l'affichage : elle suit un changement de langue.
+pub enum Entry {
+    Event(Event),
+    Said(usize, String),
+    Lost(String),
+    Back(String),
+    Left(String),
 }
 
 pub struct Flight {
@@ -122,7 +131,7 @@ pub struct App {
     /// Forme de l'archipel affiché, celui de la partie ou celui de l'accueil.
     pub topo: Arc<Topology>,
     pub notice: Option<(String, f64)>,
-    pub log: Vec<String>,
+    pub log: Vec<Entry>,
     pub dialog: Dialog,
     pub tool: Option<Tool>,
     pub hover: Option<usize>,
@@ -280,7 +289,7 @@ impl App {
     pub fn cut_off(&mut self) {
         if self.token.is_empty() || self.screen == Screen::Home {
             if self.screen != Screen::Home || self.token.is_empty() {
-                self.say("Le serveur ne répond pas.");
+                self.say(t("Le serveur ne répond pas.", "The server isn't responding."));
             }
             return;
         }
@@ -292,7 +301,13 @@ impl App {
     }
 
     pub fn name_of(&self, p: usize) -> String {
-        self.lobby.as_ref().and_then(|l| l.seats.get(p)).map_or("?".into(), |s| ui::esc(&s.name))
+        self.lobby.as_ref().and_then(|l| l.seats.get(p)).map_or("?".into(), |s| {
+            ui::esc(match s.name.as_str() {
+                n if s.bot => lang::bot(n),
+                "Toi" | "You" if self.solo => t("Toi", "You"),
+                n => n,
+            })
+        })
     }
 
     // ——— Boucle principale ———
@@ -388,7 +403,8 @@ impl App {
                     return true;
                 }
                 Event::PlayedOmen { who, omen } => {
-                    let caption = format!("<b>{}</b> joue <b>{}</b><span>{}</span>", self.name_of(who), ui::omen_name(omen), ui::omen_text(omen));
+                    let (name, title, text) = (self.name_of(who), ui::omen_name(omen), ui::omen_text(omen));
+                    let caption = tr!("<b>{name}</b> joue <b>{title}</b><span>{text}</span>", "<b>{name}</b> plays <b>{title}</b><span>{text}</span>");
                     self.show = Some(Show { face: Face::Omen(omen), from: self.seat_px(who), start: self.now, caption });
                     self.sound.omen();
                     self.busy_until = self.now + SHOW - 0.5;
@@ -421,11 +437,11 @@ impl App {
                     if self.screen == Screen::Game {
                         for (a, b) in old.seats.iter().zip(&l.seats) {
                             if a.online && !b.online {
-                                self.log.push(format!("<em>{} a perdu la connexion.</em>", ui::esc(&a.name)));
+                                self.log.push(Entry::Lost(a.name.clone()));
                             } else if !a.online && b.online && !b.bot {
-                                self.log.push(format!("<em>{} est de retour.</em>", ui::esc(&a.name)));
+                                self.log.push(Entry::Back(a.name.clone()));
                             } else if !a.bot && b.bot {
-                                self.log.push(format!("<em>{} a quitté la table, l'ordinateur prend sa place.</em>", ui::esc(&a.name)));
+                                self.log.push(Entry::Left(a.name.clone()));
                             }
                         }
                     }
@@ -434,7 +450,7 @@ impl App {
             }
             ServerMsg::State { view, events } => self.advance(*view, &events, animate),
             ServerMsg::Said { seat, text } => {
-                self.log.push(format!("<b class='c{seat}'>{}</b> {}", self.name_of(seat), ui::esc(&text)));
+                self.log.push(Entry::Said(seat, text));
                 if seat != self.seat {
                     self.sound.card(0);
                     self.unread = !(self.panel && self.journal);
@@ -442,11 +458,11 @@ impl App {
             }
             ServerMsg::Refused(why) => {
                 self.sound.no();
-                self.say(why);
+                self.say(lang::why(why));
             }
             ServerMsg::Gone(why) => {
                 self.go_home();
-                self.say(why);
+                self.say(lang::why(why));
             }
         }
     }
@@ -494,8 +510,8 @@ impl App {
         let old_ash = self.view.as_ref().and_then(|v| v.table.ash);
         self.view = Some(view);
         for (k, e) in events.iter().enumerate() {
-            if let Some(line) = ui::describe(self, e) {
-                self.log.push(line);
+            if !matches!(e, Event::TurnStarted(_) | Event::Embers { .. } | Event::Offered { .. }) {
+                self.log.push(Entry::Event(*e));
             }
             if animate {
                 self.animate(e, k, old_ash);
@@ -906,7 +922,7 @@ impl App {
                 let name = name();
                 self.link = Link::solo();
                 self.solo = true;
-                self.send(ClientMsg::Create { name: if name.is_empty() { "Toi".into() } else { name } });
+                self.send(ClientMsg::Create { name: if name.is_empty() { t("Toi", "You").into() } else { name } });
                 for _ in 0..arg.clamp(1, 3) {
                     self.send(ClientMsg::AddBot);
                 }
@@ -915,7 +931,7 @@ impl App {
             "create" | "join" => {
                 let name = name();
                 if name.is_empty() {
-                    self.say("Écris d'abord ton prénom.");
+                    self.say(t("Écris d'abord ton prénom.", "Enter your name first."));
                     return;
                 }
                 if matches!(self.link, Link::None | Link::Solo(_)) {
@@ -950,6 +966,21 @@ impl App {
                 keep(key, if *on { "1" } else { "0" });
                 self.unread &= !(self.panel && self.journal);
             }
+            "lang" => {
+                // La page est réécrite : on garde ce qui vient d'y être saisi.
+                if self.screen == Screen::Home {
+                    name();
+                }
+                let code = field("code");
+                lang::choose(lang::current().other());
+                keep("langue", lang::current().code());
+                let _ = self.r.reletter();
+                self.notice = None;
+                ui::refresh(self);
+                if let Some(e) = web_sys::window().unwrap().document().unwrap().get_element_by_id("code") {
+                    e.unchecked_into::<HtmlInputElement>().set_value(&code);
+                }
+            }
             "view" => self.cam.goal = (0.0, 0.88, 1.0),
             "close" => {
                 if !matches!(self.dialog, Dialog::Discard(_)) {
@@ -974,12 +1005,16 @@ impl App {
                 self.play(Action::EndTurn);
             }
             "tool" => {
-                let t = [Tool::Bridge, Tool::Post, Tool::Citadel][arg.min(2)];
-                self.tool = if self.tool == Some(t) { None } else { Some(t) };
+                let tool = [Tool::Bridge, Tool::Post, Tool::Citadel][arg.min(2)];
+                self.tool = if self.tool == Some(tool) { None } else { Some(tool) };
                 self.hover = None;
                 if self.tool.is_some() && self.spots().is_empty() {
                     self.tool = None;
-                    self.say(["Aucun chemin libre à prolonger.", "Aucun emplacement libre : prolonge d'abord tes passerelles.", "Il te faut un comptoir à transformer."][arg.min(2)]);
+                    self.say([
+                        t("Aucun chemin libre à prolonger.", "No free path to extend."),
+                        t("Aucun emplacement libre : prolonge d'abord tes passerelles.", "No free spot: extend your bridges first."),
+                        t("Il te faut un comptoir à transformer.", "You need an outpost to upgrade."),
+                    ][arg.min(2)]);
                 }
             }
             "omen" => self.play(Action::BuyOmen),
@@ -1066,9 +1101,9 @@ impl App {
                     let link = format!("{u}/#{}", self.code);
                     if let Some(c) = js_sys::Reflect::get(&web_sys::window().unwrap().navigator(), &"clipboard".into()).ok().filter(|c| !c.is_undefined()) {
                         let _ = c.unchecked_into::<web_sys::Clipboard>().write_text(&link);
-                        self.say("Adresse copiée.");
+                        self.say(t("Adresse copiée.", "Address copied."));
                     } else {
-                        self.say("Sélectionne l'adresse pour la copier.");
+                        self.say(t("Sélectionne l'adresse pour la copier.", "Select the address to copy it."));
                     }
                 }
             }

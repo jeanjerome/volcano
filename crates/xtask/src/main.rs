@@ -13,17 +13,29 @@ fn main() {
         Some("build") => {
             web();
             server(&["build", "--release"], &[]);
-            println!("\nExécutable prêt : target/release/volcano");
+            println!("\n{} target/release/volcano", t("Exécutable prêt :", "Executable ready:"));
         }
         Some("run") => {
             web();
             server(&["run", "--release"], &args[1..]);
         }
         _ => {
-            eprintln!("Usage :\n  cargo xtask run [--port 8080]   compile tout et lance le serveur\n  cargo xtask build               produit target/release/volcano\n  cargo xtask web                 ne compile que le site (web/dist)");
+            eprintln!(
+                "{}",
+                t(
+                    "Usage :\n  cargo xtask run [--port 8080]   compile tout et lance le serveur\n  cargo xtask build               produit target/release/volcano\n  cargo xtask web                 ne compile que le site (web/dist)",
+                    "Usage:\n  cargo xtask run [--port 8080]   build everything and start the server\n  cargo xtask build               produce target/release/volcano\n  cargo xtask web                 build only the site (web/dist)"
+                )
+            );
             exit(2);
         }
     }
+}
+
+/// Le terminal parle français si le système le fait, anglais sinon.
+fn t(fr: &'static str, en: &'static str) -> &'static str {
+    let locale = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| env::var(k).ok().filter(|v| !v.is_empty()));
+    if locale.is_some_and(|l| l.starts_with("fr")) { fr } else { en }
 }
 
 fn root() -> PathBuf {
@@ -52,7 +64,7 @@ fn web() {
     let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output().expect("rustc introuvable").stdout;
     let lib = Path::new(String::from_utf8_lossy(&sysroot).trim()).join("lib/rustlib").join(target);
     if !lib.exists() {
-        eprintln!("La cible Wasm manque à ce compilateur. Installe-la avec :\n  rustup target add {target}");
+        eprintln!("{}\n  rustup target add {target}", t("La cible Wasm manque à ce compilateur. Installe-la avec :", "This compiler lacks the Wasm target. Install it with:"));
         exit(1);
     }
     cargo(&["build", "-p", "client", "--profile", "wasm", "--target", target]);
@@ -73,5 +85,5 @@ fn web() {
         fs::copy(f.path(), dist.join(f.file_name())).unwrap();
     }
     let size = fs::metadata(dist.join("client_bg.wasm")).unwrap().len();
-    println!("Site prêt dans web/dist (Wasm : {} Ko)", size / 1024);
+    println!("{} web/dist (Wasm : {} {})", t("Site prêt dans", "Site ready in"), size / 1024, t("Ko", "KB"));
 }

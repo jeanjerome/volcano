@@ -615,7 +615,19 @@ impl Face {
         Face::ALL.iter().position(|&f| f == self).unwrap()
     }
     pub fn title(self) -> &'static str {
-        ["BAMBOU", "CORAIL", "TARO", "NACRE", "OBSIDIENNE", "GUETTEUR", "CHARPENTIERS", "GRANDE MARÉE", "TRIBUT", "LÉGENDE"][self.index()]
+        let (fr, en) = [
+            ("BAMBOU", "BAMBOO"),
+            ("CORAIL", "CORAL"),
+            ("TARO", "TARO"),
+            ("NACRE", "PEARL"),
+            ("OBSIDIENNE", "OBSIDIAN"),
+            ("GUETTEUR", "WATCHER"),
+            ("CHARPENTIERS", "CARPENTERS"),
+            ("GRANDE MARÉE", "GREAT TIDE"),
+            ("TRIBUT", "TRIBUTE"),
+            ("LÉGENDE", "LEGEND"),
+        ][self.index()];
+        crate::lang::t(fr, en)
     }
     /// Couleur du cadre, haut et bas du fond.
     fn hues(self) -> (u32, u32, u32) {

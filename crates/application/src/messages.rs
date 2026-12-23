@@ -1,4 +1,4 @@
-use domain::{Action, Event, View};
+use domain::{Action, Event, Refusal, View};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -40,7 +40,27 @@ pub enum ServerMsg {
     Lobby(Lobby),
     State { view: Box<View>, events: Vec<Event> },
     Said { seat: usize, text: String },
-    Refused(String),
+    Refused(Why),
     /// Le siège demandé n'existe plus : retour à l'accueil.
-    Gone(String),
+    Gone(Why),
+}
+
+/// Pourquoi le serveur refuse ou renvoie. Le texte est écrit par le client, dans la langue du joueur.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Why {
+    NameMissing,
+    UnknownCode,
+    AlreadyStarted,
+    TableFull,
+    NameTaken,
+    GameGone,
+    OpenedElsewhere,
+    NotSeated,
+    HostOnly,
+    CannotKick,
+    Kicked,
+    InProgress,
+    TooFewPlayers,
+    NotStarted,
+    Rule(Refusal),
 }

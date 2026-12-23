@@ -1,4 +1,4 @@
-use crate::{ClientMsg, Lobby, Seat, ServerMsg};
+use crate::{ClientMsg, Lobby, Seat, ServerMsg, Why};
 use domain::{Action, Answer, Event, Game, Phase};
 use std::collections::HashMap;
 
@@ -55,10 +55,10 @@ impl Hub {
         out
     }
 
-    fn dispatch(&mut self, conn: Conn, msg: ClientMsg, now: f64, out: &mut Outbox) -> Result<(), String> {
+    fn dispatch(&mut self, conn: Conn, msg: ClientMsg, now: f64, out: &mut Outbox) -> Result<(), Why> {
         match msg {
             ClientMsg::Create { name } => {
-                let name = clean(&name, 16).ok_or("Choisis un nom.")?;
+                let name = clean(&name, 16).ok_or(Why::NameMissing)?;
                 self.vacate(conn, now, out);
                 let code = self.fresh_code();
                 let room = Room { host: 0, chairs: vec![], game: None, bots_wait_until: 0.0, offer_since: 0.0, last_seen: now };
@@ -67,17 +67,17 @@ impl Hub {
                 return Ok(());
             }
             ClientMsg::Join { code, name } => {
-                let name = clean(&name, 16).ok_or("Choisis un nom.")?;
+                let name = clean(&name, 16).ok_or(Why::NameMissing)?;
                 let code = code.trim().to_uppercase();
-                let room = self.rooms.get(&code).ok_or("Aucune partie ne porte ce code.")?;
+                let room = self.rooms.get(&code).ok_or(Why::UnknownCode)?;
                 if room.game.is_some() {
-                    return Err("Cette partie a déjà commencé.".into());
+                    return Err(Why::AlreadyStarted);
                 }
                 if room.chairs.len() >= MAX_SEATS {
-                    return Err("La table est complète.".into());
+                    return Err(Why::TableFull);
                 }
                 if room.chairs.iter().any(|c| c.name.to_lowercase() == name.to_lowercase()) {
-                    return Err("Ce nom est déjà pris à cette table.".into());
+                    return Err(Why::NameTaken);
                 }
                 self.vacate(conn, now, out);
                 self.sit(conn, code, name, now, out);
@@ -86,13 +86,13 @@ impl Hub {
             ClientMsg::Resume { code, token } => {
                 let found = self.rooms.get(&code).and_then(|r| r.chairs.iter().position(|c| !c.bot && c.token == token));
                 let Some(seat) = found else {
-                    out.push((conn, ServerMsg::Gone("Cette partie n'existe plus.".into())));
+                    out.push((conn, ServerMsg::Gone(Why::GameGone)));
                     return Ok(());
                 };
                 let room = self.rooms.get_mut(&code).unwrap();
                 if let Some(old) = room.chairs[seat].conn.replace(conn).filter(|&c| c != conn) {
                     self.conns.remove(&old);
-                    out.push((old, ServerMsg::Gone("Tu as repris la partie depuis une autre page.".into())));
+                    out.push((old, ServerMsg::Gone(Why::OpenedElsewhere)));
                 }
                 room.last_seen = now;
                 self.conns.insert(conn, (code.clone(), seat));
@@ -110,17 +110,17 @@ impl Hub {
             _ => {}
         }
 
-        let (code, seat) = self.conns.get(&conn).cloned().ok_or("Rejoins d'abord une partie.")?;
+        let (code, seat) = self.conns.get(&conn).cloned().ok_or(Why::NotSeated)?;
         let fresh_seed = (self.entropy)();
         let bot_token = self.token();
-        let room = self.rooms.get_mut(&code).ok_or("Cette partie n'existe plus.")?;
+        let room = self.rooms.get_mut(&code).ok_or(Why::GameGone)?;
         room.last_seen = now;
-        let host_only = || if seat == room.host { Ok(()) } else { Err("Seul l'hôte peut faire cela.") };
+        let host_only = || if seat == room.host { Ok(()) } else { Err(Why::HostOnly) };
         match msg {
             ClientMsg::AddBot => {
                 host_only()?;
                 if room.game.is_some() || room.chairs.len() >= MAX_SEATS {
-                    return Err("La table est complète.".into());
+                    return Err(Why::TableFull);
                 }
                 let name = BOT_NAMES.iter().find(|n| room.chairs.iter().all(|c| c.name != **n)).unwrap();
                 room.chairs.push(Chair { name: name.to_string(), token: bot_token, bot: true, conn: None, gone_since: now });
@@ -129,10 +129,10 @@ impl Hub {
             ClientMsg::Kick(who) => {
                 host_only()?;
                 if room.game.is_some() || who >= room.chairs.len() || who == room.host {
-                    return Err("Impossible de retirer ce joueur.".into());
+                    return Err(Why::CannotKick);
                 }
                 if let Some(c) = room.chairs[who].conn {
-                    out.push((c, ServerMsg::Gone("L'hôte t'a retiré de la table.".into())));
+                    out.push((c, ServerMsg::Gone(Why::Kicked)));
                 }
                 self.unseat(&code, who);
                 self.tell_lobby(&code, out);
@@ -140,10 +140,10 @@ impl Hub {
             ClientMsg::Start | ClientMsg::Rematch => {
                 host_only()?;
                 if room.game.as_ref().is_some_and(|g| !g.is_over()) {
-                    return Err("La partie est en cours.".into());
+                    return Err(Why::InProgress);
                 }
                 if room.chairs.len() < 2 {
-                    return Err("Il faut au moins deux joueurs.".into());
+                    return Err(Why::TooFewPlayers);
                 }
                 room.game = Some(Game::new(room.chairs.len(), fresh_seed));
                 room.bots_wait_until = now + 2.5;
@@ -151,8 +151,8 @@ impl Hub {
                 self.tell_state(&code, &[], out);
             }
             ClientMsg::Play(action) => {
-                let game = room.game.as_mut().ok_or("La partie n'a pas commencé.")?;
-                let events = game.play(seat, action).map_err(|e| e.to_string())?;
+                let game = room.game.as_mut().ok_or(Why::NotStarted)?;
+                let events = game.play(seat, action).map_err(Why::Rule)?;
                 room.pace(&events, now);
                 self.tell_state(&code, &events, out);
             }
