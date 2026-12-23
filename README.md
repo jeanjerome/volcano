@@ -6,32 +6,50 @@
 [![WebGL 2](https://img.shields.io/badge/WebGL-2-990000.svg?logo=webgl&logoColor=white)](crates/client/src/gl.rs)
 [![Languages: English, French](https://img.shields.io/badge/languages-EN%20%7C%20FR-2f6df6.svg)](#languages)
 
-An original board game for 2 to 4 players, in the browser, over a local network.
-An archipelago, a volcano, and clans trading bamboo, pearl, coral, taro and obsidian.
+**Settle an archipelago, trade with your rivals, and keep an eye on the volcano.**
+An original board game for 2 to 4 players, in 3D, in the browser: with friends on the same network, or alone
+against the computer.
 
-Everything is written in Rust: the rules, the server, and the 3D client compiled to Wasm.
+If you have ever begged a friend for one last sheep, you'll feel at home here.
 
 ![A game in progress: the archipelago in the centre, the clans on the left, the dice rolls and the log on the right](docs/screenshot.jpg)
 
+## The game
+
+You know the hexes, the dice and the haggling. You don't know the volcano.
+
+Build bridges, outposts and citadels across the islets. The dice decide which ones produce bamboo, pearl, coral,
+taro or obsidian, and what you lack, you negotiate. The first to 10 points of renown wins.
+
+- **A new archipelago every game.** Its shape, its resources and the place of the volcano all change.
+- **A volcano that takes and gives.** On a 7 it erupts, and a cloud of ash smothers an islet. When the ash settles,
+  the soil turns fertile and the next harvest is richer.
+- **Bad luck pays a little.** A roll that brings you nothing earns you an ember, and three embers buy any resource.
+- **Secret omens.** Watchers, carpenters, a great tide... and legends, worth points nobody sees coming.
+- **Nothing to install for your guests.** One computer hosts, the others open a web page and enter a code.
+
+The full rules are in the game, behind the "Rules" button.
+
 ## Play
 
-You need Rust installed through [rustup](https://rustup.rs). In this folder:
+You need [Rust](https://rustup.rs), on the hosting computer only.
 
 ```sh
+git clone https://github.com/jeanjerome/vulcano.git
+cd vulcano
 cargo xtask run
 ```
 
-The first build downloads the libraries and takes a few minutes. Then open `http://localhost:8080`.
-The other computers open the address shown in the terminal, then enter the table code.
+The first build downloads the libraries and takes a few minutes. Then open `http://localhost:8080` and pick a
+number of rivals to play right away, or open a table: the other computers go to the address shown in the
+terminal and enter the table code.
 
-- macOS may ask you to allow incoming connections: accept, otherwise the others won't see the game.
-- Port already in use: `cargo xtask run --port 9000`.
-- To keep a single file: `cargo xtask build` produces `target/release/volcano`, which also contains the site.
-
-Mouse: drag to orbit the board, scroll to zoom, hover over a card to animate it.
-
-The right-hand panel folds away to make more room for the board. "Log" shows or hides the game feed and the
-messages there, "Rolls" the distribution of the dice rolls. These choices are remembered from one game to the next.
+- **Mouse:** drag to orbit the board, scroll to zoom, hover over a card to animate it.
+- **Side panel:** "Log" shows the game feed and the messages, "Rolls" the distribution of the dice. Fold it away
+  to give the board more room.
+- **macOS** may ask you to allow incoming connections: accept, otherwise the others won't see the game.
+- **Port already in use:** `cargo xtask run --port 9000`.
+- **A single file to keep:** `cargo xtask build` produces `target/release/volcano`, site included.
 
 ## Languages
 
@@ -41,15 +59,10 @@ language at any time, and the choice is remembered. Players at the same table ca
 
 The terminal output follows the system locale (`LC_ALL`, `LC_MESSAGES`, `LANG`) in the same way.
 
-## Why cheating isn't possible
+## Under the hood
 
-- The server rolls the dice, shuffles the omens and validates every move. The browser only makes suggestions.
-- Each player receives their own view: the others' hands, the draw pile and future randomness are never sent to them.
-- A seat is tied to a secret token. Reloading the page finds it again, and another player cannot take it.
-
-The server runs on one computer: the person who holds it is the one who has to be trustworthy.
-
-## Architecture
+Everything is written in Rust: the rules, the server, and the 3D client compiled to Wasm. There is no game engine,
+and no image, model or sound file: the scenery is built in code and the sounds are synthesized.
 
 | Crate | Role |
 |---|---|
@@ -61,6 +74,19 @@ The server runs on one computer: the person who holds it is the one who has to b
 | `xtask` | Build: Wasm first, then the server. |
 
 `domain`, `bot` and `application` are compiled both natively and to Wasm.
+
+### Why cheating isn't possible
+
+- The server rolls the dice, shuffles the omens and validates every move. The browser only makes suggestions.
+- Each player receives their own view: the others' hands, the draw pile and future randomness are never sent to them.
+- A seat is tied to a secret token. Reloading the page finds it again, and another player cannot take it.
+
+The server runs on one computer: the person who holds it is the one who has to be trustworthy.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Solo games run entirely in the browser, so you can try a change
+without a second player. Code comments are in French; issues and pull requests can be in English or French.
 
 ```sh
 cargo test                                                   # rules, secrets, reconnection, simulated games
