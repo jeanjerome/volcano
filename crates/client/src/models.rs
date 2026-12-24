@@ -205,8 +205,9 @@ fn islet(m: &mut Mesh, res: Res, rng: &mut Rng) {
             }
         }
         Res::Taro => {
-            // Terrasses irriguées en gradins.
-            for (r, y, c) in [(0.84, 0.035, 0x5b8f4a), (0.7, 0.035, 0x6d4a2e), (0.66, 0.05, 0x4f7f8a)] {
+            // Terrasses irriguées en gradins, chacune plus haute que celle qui l'entoure : deux dessus
+            // à la même hauteur se disputeraient la profondeur et scintilleraient.
+            for (r, y, c) in [(0.84, 0.035, 0x5b8f4a), (0.7, 0.043, 0x6d4a2e), (0.66, 0.05, 0x4f7f8a)] {
                 m.prism(&hexagon(r), 0., y, 0.012, paint(c, MATTE).shade(0.8), paint(c, if c == 0x4f7f8a { GLOSS } else { MATTE }));
             }
             for p in scatter(rng, 11, 0.44, 0.7) {
