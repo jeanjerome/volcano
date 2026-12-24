@@ -35,18 +35,38 @@ float shade(){
   for (int i=0;i<4;i++){ vec2 d = vec2(i&1, i>>1)*2.0-1.0; t += texture(u_shadow, vec3(s.xy+d*k*0.8, s.z-0.0012)); }
   return t*0.25;
 }
+float hash(vec2 p){ vec3 q = fract(p.xyx*0.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y);
+}
+// Chaleur de la lave, de 0 (croûte) à 1 (à vif). Le motif descend avec le temps, l'axe en
+// avance sur les bords ; il refroidit vers les bords et vers le front.
+float lava(vec3 k){
+  float x = k.x, d = k.y + 0.09*x*x, s = k.z*7.3;
+  float slab = noise(vec2(x*1.9+s, (d-u_time*0.085)*15.0));
+  float grain = noise(vec2(x*4.5-s, (d-u_time*0.115)*34.0));
+  float surge = 0.5+0.5*sin((d-u_time*0.15)*11.0+s);
+  return clamp(0.93 - 0.42*x*x - 0.30*k.y + 0.20*surge - 0.85*smoothstep(0.42,0.78,slab*0.72+grain*0.28), 0.0, 1.0);
+}
 vec3 film(vec3 c){ c *= 1.04; return clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14),0.0,1.0); }
 void main(){
   float mat = v_col.a; vec3 base = v_col.rgb;
   vec3 n = normalize(v_nor); if (!gl_FrontFacing) n = -n;
   vec3 v = normalize(u_eye - v_pos);
   if (mat > 0.5 && mat < 1.5) base *= u_tint;
-  if ((mat > 0.5 && mat < 1.5) || mat > 4.5) {
+  if ((mat > 0.5 && mat < 1.5) || (mat > 4.5 && mat < 5.5)) {
     float g = sin(v_loc.x*46.0 + sin(v_loc.y*31.0+v_loc.z*37.0)*1.7) * sin(v_loc.z*52.0+v_loc.y*9.0);
     base *= 0.95 + 0.07*g;
   }
   vec3 c;
-  if (mat > 1.5 && mat < 2.5) {
+  if (mat > 5.5) {
+    float k = lava(v_col.rgb);
+    vec3 crust = vec3(0.060,0.026,0.024)*(0.5 + 1.1*max(dot(n,u_sun),0.0)*shade());
+    c = mix(crust, vec3(0.62,0.035,0.008), smoothstep(0.08,0.38,k));
+    c = mix(c, vec3(1.45,0.27,0.02), smoothstep(0.34,0.68,k));
+    c = mix(c, vec3(2.0,0.95,0.16), smoothstep(0.74,1.0,k));
+  } else if (mat > 1.5 && mat < 2.5) {
     c = base*(1.25 + 0.22*sin(u_time*2.3 + v_loc.x*7.0 + v_loc.z*9.0));
     if (u_glow.a > 0.5) c = u_glow.rgb;
   } else {

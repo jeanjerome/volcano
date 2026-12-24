@@ -10,6 +10,9 @@ pub const GLOW: f32 = 2.0;
 pub const GLOSS: f32 = 3.0;
 pub const LEAF: f32 = 4.0;
 pub const WOOD: f32 = 5.0;
+/// Lave en mouvement. La couleur du sommet porte le repère de la coulée : écart à l'axe
+/// (-1 à 1), distance parcourue depuis la source, décalage du motif.
+pub const LAVA: f32 = 6.0;
 
 #[derive(Clone, Copy)]
 pub struct Paint(pub [f32; 3], pub f32);
@@ -74,13 +77,18 @@ impl Mesh {
 
     /// Triangle à normales douces ; l'ordre des sommets est rétabli au besoin.
     pub fn soft(&mut self, p: [V3; 3], n: [V3; 3], col: Paint) {
+        self.blend(p, n, [col; 3]);
+    }
+
+    /// Comme `soft`, avec une couleur par sommet.
+    pub fn blend(&mut self, p: [V3; 3], n: [V3; 3], col: [Paint; 3]) {
         let m = self.at.unwrap_or(M4::ID);
         let q = p.map(|p| m.point(p));
         let k = n.map(|n| m.dir(n).norm());
         let g = (q[1] - q[0]).cross(q[2] - q[0]);
         let order = if g.dot(k[0] + k[1] + k[2]) < 0.0 { [0, 2, 1] } else { [0, 1, 2] };
         for i in order {
-            self.put(q[i], k[i], col);
+            self.put(q[i], k[i], col[i]);
         }
     }
 

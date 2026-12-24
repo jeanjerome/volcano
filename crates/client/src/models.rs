@@ -252,12 +252,16 @@ fn volcano(m: &mut Mesh, rng: &mut Rng) {
     let prof = [(0.80, 0.0), (0.68, 0.16), (0.54, 0.36), (0.42, 0.58), (0.33, 0.80), (0.27, 1.0), (0.22, 1.0), (0.17, 0.86)];
     let rows: Vec<Vec<V3>> = prof
         .iter()
-        .map(|&(r, y)| {
+        .enumerate()
+        .map(|(i, &(r, y))| {
             (0..seg)
                 .map(|j| {
                     let a = j as f32 / seg as f32 * TAU;
                     let ridge = 1.0 + 0.09 * (a * 5.0).sin() * (1.0 - y * 0.5) + 0.07 * (rng.unit() - 0.5);
-                    V3(a.cos() * r * ridge, TILE_TOP + y * 0.97 + 0.05 * (rng.unit() - 0.5), a.sin() * r * ridge)
+                    // La lèvre s'abaisse au niveau du lac là où une coulée déborde.
+                    let breach = (i == 5 || i == 6) && FLOWS.iter().any(|f| f.top > 6.0 && f.from == j as f32);
+                    let y = y * 0.97 - if breach { 0.09 } else { 0.0 };
+                    V3(a.cos() * r * ridge, TILE_TOP + y + 0.05 * (rng.unit() - 0.5), a.sin() * r * ridge)
                 })
                 .collect()
         })
@@ -272,14 +276,82 @@ fn volcano(m: &mut Mesh, rng: &mut Rng) {
         }
     }
     m.with(M4::t(0., TILE_TOP + 0.86, 0.), |m| m.cyl(0.2, 0.2, 0., 0.03, 16, paint(0xff7a1c, GLOW)));
-    // Trois coulées sur les flancs.
-    for k in 0..3 {
-        let j0 = 1 + k * seg / 3;
-        for i in 0..5 {
-            let (a, b) = (rows[i][(j0 + i / 2) % seg], rows[i + 1][(j0 + (i + 1) / 2) % seg]);
-            let side = V3(-a.2, 0., a.0).norm() * (0.045 - 0.004 * i as f32);
-            let out = V3(a.0, 0.35, a.2).norm() * 0.022;
-            m.quad(a + side + out, b + side * 0.9 + out, b - side * 0.9 + out, a - side + out, paint(if i < 2 { 0xd8431a } else { 0xff7a22 }, GLOW));
+    for f in &FLOWS {
+        lava_flow(m, &rows, f);
+    }
+}
+
+/// Coulée de lave : départ (en segments autour du cône), dérive latérale, rang où elle
+/// commence et où elle s'arrête (0 au pied, 5 et 6 sur la lèvre), demi-largeur en haut et en bas.
+struct Flow {
+    from: f32,
+    drift: f32,
+    top: f32,
+    end: f32,
+    wide: (f32, f32),
+}
+const FLOWS: [Flow; 5] = [
+    Flow { from: 1.0, drift: 0.8, top: 6.5, end: 0.12, wide: (0.040, 0.085) },
+    Flow { from: 7.0, drift: -0.6, top: 6.5, end: 0.7, wide: (0.034, 0.066) },
+    Flow { from: 14.0, drift: 0.7, top: 6.5, end: 0.12, wide: (0.042, 0.078) },
+    // Bras secondaires, détachés à mi-pente de la première et de la troisième.
+    Flow { from: 1.15, drift: -1.0, top: 3.3, end: 1.0, wide: (0.026, 0.042) },
+    Flow { from: 14.2, drift: -1.1, top: 3.0, end: 0.5, wide: (0.026, 0.046) },
+];
+
+/// Point de la paroi au rang `s` et au segment `a`, pris sur les facettes mêmes du cône.
+fn flank(rows: &[Vec<V3>], s: f32, a: f32) -> V3 {
+    let seg = rows[0].len();
+    let i = (s.max(0.0) as usize).min(rows.len() - 2);
+    let (g, a) = (s - i as f32, a.rem_euclid(seg as f32));
+    let (j, f) = (a as usize % seg, a.fract());
+    let k = (j + 1) % seg;
+    let (p, q, r, t) = (rows[i][j], rows[i + 1][j], rows[i + 1][k], rows[i][k]);
+    if g >= f { p + (q - p) * g + (r - q) * f } else { p + (t - p) * f + (r - t) * g }
+}
+
+/// Langue de lave bombée, plaquée sur la paroi et effilée à son front.
+fn lava_flow(m: &mut Mesh, rows: &[Vec<V3>], flow: &Flow) {
+    const LONG: usize = 48;
+    const WIDE: usize = 8;
+    let seg = rows[0].len() as f32;
+    let mut far = 0.0;
+    let mut last: Option<V3> = None;
+    let mut grid: Vec<Vec<(V3, Paint)>> = vec![];
+    for l in 0..=LONG {
+        let u = l as f32 / LONG as f32;
+        let s = flow.top + (flow.end - flow.top) * u;
+        let mid = flow.from + flow.drift * u * u + 0.12 * u * (u * 8.0 + flow.from).sin();
+        let axis = flank(rows, s, mid);
+        far += last.map_or(0.0, |p| (axis - p).len());
+        last = Some(axis);
+        // Le front s'arrondit au lieu de s'arrêter net.
+        let nose = (1.0 - ((u - 0.88) / 0.12).max(0.0).powi(2)).max(0.0).sqrt();
+        let half = (flow.wide.0 + (flow.wide.1 - flow.wide.0) * u) * nose * (1.0 + 0.14 * (u * 23.0 + flow.from).sin());
+        let turn = half / axis.0.hypot(axis.2) * seg / TAU;
+        let row = (0..=WIDE)
+            .map(|w| {
+                let x = w as f32 / WIDE as f32 * 2.0 - 1.0;
+                let p = flank(rows, s, mid + x * turn);
+                let out = V3(p.0, 0.6 * p.0.hypot(p.2), p.2).norm();
+                // Les bords plongent sous la roche : la coulée s'y raccorde sans jour.
+                let swell = -0.006 + 0.034 * (1.0 - x * x) * (0.35 + 0.65 * nose);
+                (p + out * swell, Paint([x, far, flow.from], LAVA))
+            })
+            .collect();
+        grid.push(row);
+    }
+    let normal = |l: usize, w: usize| {
+        let along = grid[(l + 1).min(LONG)][w].0 - grid[l.saturating_sub(1)][w].0;
+        let across = grid[l.min(LONG - 1)][(w + 1).min(WIDE)].0 - grid[l.min(LONG - 1)][w.saturating_sub(1)].0;
+        let n = across.cross(along).norm();
+        if n.dot(V3(grid[l][w].0 .0, 0.3, grid[l][w].0 .2)) < 0.0 { n * -1.0 } else { n }
+    };
+    for l in 0..LONG {
+        for w in 0..WIDE {
+            for t in [[(l, w), (l + 1, w), (l + 1, w + 1)], [(l, w), (l + 1, w + 1), (l, w + 1)]] {
+                m.blend(t.map(|(l, w)| grid[l][w].0), t.map(|(l, w)| normal(l, w)), t.map(|(l, w)| grid[l][w].1));
+            }
         }
     }
 }
